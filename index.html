@@ -58,7 +58,7 @@
         <div><dt>Detection</dt><dd>HOG / Haar / YuNet</dd></div>
         <div><dt>Embedding</dt><dd>dlib, 128-d</dd></div>
         <div><dt>Interfaces</dt><dd>GUI, CLI, REST</dd></div>
-        <div><dt>Tests</dt><dd>98 unit tests</dd></div>
+        <div><dt>Tests</dt><dd>108 unit tests</dd></div>
       </dl>
     </div>
     <figure class="scope" aria-labelledby="scope-cap">
@@ -150,6 +150,7 @@
           <li><b>Local-first.</b> Detection, matching and storage run on your machine. No cloud service is required.</li>
           <li><b>Encrypted templates.</b> Embeddings are encrypted at rest with Fernet (AES-128-CBC with HMAC-SHA256).</li>
           <li><b>Tamper-evident log.</b> Audit entries are chained with SHA-256 so edits to history are detectable.</li>
+          <li><b>API key.</b> Every endpoint except the info page and docs needs an <code>X-API-Key</code>; the key is generated on first start and kept in a local file.</li>
           <li><b>Input hygiene.</b> Person names are sanitised against path traversal.</li>
           <li><b>Layered liveness.</b> Several independent checks must agree, which raises the cost of a simple photo or screen replay.</li>
         </ul>
@@ -159,7 +160,7 @@
         <ul class="limits">
           <li>Liveness checks reduce spoofing risk. They do not eliminate it, and the project makes no claim of resisting deepfakes or high-end 3D masks.</li>
           <li>Recognition uses 128-d dlib embeddings. Accuracy depends on lighting, camera and enrollment quality, and has not been independently benchmarked or certified.</li>
-          <li>The API has no built-in authentication and CORS is open. It binds to 127.0.0.1 by default; put it behind a reverse proxy with auth before exposing it.</li>
+          <li>The API is protected by one shared API key: no user accounts, roles or rate limiting, and no built-in HTTPS. CORS is open. It binds to 127.0.0.1 by default; use a TLS reverse proxy before exposing it.</li>
           <li>Performance figures in the project README are design goals, not measured results, so none are quoted here.</li>
         </ul>
       </div>
@@ -188,11 +189,13 @@
         </tbody>
       </table>
       <div class="code" role="group" aria-label="Example API usage">
-<pre><code># start the service (Swagger UI at http://127.0.0.1:8000/docs)
+<pre><code># start the service (Swagger UI at http://127.0.0.1:8000/docs).
+# On first start it creates data/.api_key and prints the key once.
 python main.py --api
 
 # verify a frame
 curl -X POST http://127.0.0.1:8000/api/v1/verify \
+  -H "X-API-Key: $(cat data/.api_key)" \
   -H "Content-Type: application/json" \
   -d '{"image_base64": "&lt;base64 JPEG/PNG/WEBP&gt;",
        "auto_log_attendance": true}'</code></pre>
