@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Face Recognition System v2.1.0 | Local-first face recognition with liveness checks</title>
-  <meta name="description" content="Open-source (MIT) Python face recognition system: YuNet/HOG/Haar detection, dlib 128-d embeddings, anti-spoofing liveness checks, Face ID style 5-pose enrollment, encrypted templates, tamper-evident audit log and a FastAPI service.">
+  <meta name="description" content="Open-source (MIT) Python face recognition system: HOG/Haar (optional YuNet) detection, dlib 128-d embeddings, anti-spoofing liveness checks, Face ID style 5-pose enrollment, encrypted templates, tamper-evident audit log and a FastAPI service.">
   <meta name="author" content="Nilay Naha">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0b0f0e">
@@ -55,10 +55,10 @@
         <a class="btn ghost" href="https://github.com/AmiNilay/face-recognition-system-version-control">View source</a>
       </div>
       <dl class="facts">
-        <div><dt>Detection</dt><dd>YuNet / HOG / Haar</dd></div>
+        <div><dt>Detection</dt><dd>HOG / Haar / YuNet</dd></div>
         <div><dt>Embedding</dt><dd>dlib, 128-d</dd></div>
         <div><dt>Interfaces</dt><dd>GUI, CLI, REST</dd></div>
-        <div><dt>Tests</dt><dd>92 unit tests</dd></div>
+        <div><dt>Tests</dt><dd>98 unit tests</dd></div>
       </dl>
     </div>
     <figure class="scope" aria-labelledby="scope-cap">
@@ -77,7 +77,7 @@
     <p class="kicker">01 / Pipeline</p>
     <h2>From camera frame to decision</h2>
     <ol class="steps">
-      <li><h3>Detect</h3><p>OpenCV YuNet (ONNX DNN) finds faces; HOG and Haar cascades are available as alternatives.</p></li>
+      <li><h3>Detect</h3><p>HOG (dlib) finds faces by default. Haar cascades and the optional OpenCV YuNet DNN are selectable; YuNet needs its model file added to <code>models/</code>.</p></li>
       <li><h3>Check liveness</h3><p>Blink (EAR), screen-moir&eacute; texture (2D FFT), head pose (solvePnP) and optional challenge-response.</p></li>
       <li><h3>Embed</h3><p>dlib produces a 128-dimensional embedding for each accepted face.</p></li>
       <li><h3>Match</h3><p>A SciPy cKDTree index finds the nearest enrolled embedding; a distance threshold decides the match.</p></li>
@@ -92,9 +92,9 @@
     <p class="kicker">02 / Capabilities</p>
     <h2>What is in the box</h2>
     <div class="feat">
-      <article><h3>Recognition engine</h3><p>YuNet, HOG and Haar detection through OpenCV; dlib 128-d embeddings; SciPy cKDTree nearest-neighbour index.</p></article>
+      <article><h3>Recognition engine</h3><p>HOG by default, with Haar and optional YuNet detection; dlib 128-d embeddings; SciPy cKDTree nearest-neighbour index.</p></article>
       <article><h3>Anti-spoofing</h3><p>EAR blink detection, 2D FFT moir&eacute; analysis, solvePnP head pose, challenge-response, and privacy blur of bystanders.</p></article>
-      <article><h3>Face ID style enrollment</h3><p>Guided five-pose capture producing one L2-normalised centroid template. Available in the GUI wizard, the CLI wizard and over REST.</p></article>
+      <article><h3>Face ID style enrollment</h3><p>Guided five-pose capture producing one averaged template. Available in the GUI wizard, the CLI wizard and over REST.</p></article>
       <article><h3>FastAPI service</h3><p>Verify and enroll by JSON or upload, attendance summaries, webhooks, health, a WebSocket stream and Swagger docs at <code>/docs</code>.</p></article>
       <article><h3>RTSP cameras</h3><p>Threaded RTSP reader with MOG2 motion gating, so slow inference does not stall frame capture.</p></article>
       <article><h3>Attendance and alerts</h3><p>IST-timestamped HTML and CSV reports, async security webhooks, and an offline pyttsx3 voice announcer.</p></article>
@@ -127,7 +127,7 @@
       <p class="kicker">03 / Enrollment</p>
       <h2>Five poses, one template</h2>
       <p>Instead of trusting a single photo, the wizard guides the user through front, left, right, up and down poses. Each capture is accepted only when the measured head pose falls inside that step's angle window.</p>
-      <p>The accepted embeddings are combined into a single L2-normalised centroid, which is what gets stored. Enrollment goes through one shared service, so the GUI, CLI and REST paths behave the same.</p>
+      <p>The accepted embeddings are averaged into a single template, which is what gets stored. Enrollment goes through one shared service, so the GUI, CLI and REST paths behave the same.</p>
     </div>
     <ul class="poses" aria-label="Enrollment poses">
       <li><b>1</b> Front <span>yaw and pitch within about 7&deg;</span></li>
