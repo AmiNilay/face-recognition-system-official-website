@@ -125,3 +125,9 @@ footer a:hover{color:var(--acc)}
 .hero-grid>*,.split>*,.two>*{min-width:0}
 body{overflow-x:hidden}
 .hero-copy,.scope{max-width:100%}
+
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.panel{margin:0;border:1px solid var(--line);background:var(--code);border-radius:10px;overflow:hidden}
+.panel img{display:block;width:100%;height:auto}
+.panel figcaption{padding:10px 16px;border-top:1px solid var(--line);font:500 .78rem var(--mono);color:var(--mut);background:var(--bg2)}
+@media(max-width:800px){.shots{grid-template-columns:1fr}}
