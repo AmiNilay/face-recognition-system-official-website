@@ -1,297 +1,145 @@
-// ===== Smooth Scroll for Nav Links =====
-document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-  anchor.addEventListener('click', function (e) {
-    const href = this.getAttribute('href');
-    if (href === '#') return;
-    
-    const target = document.querySelector(href);
-    if (target) {
-      e.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      
-      // Close mobile menu if open
-      const navMenu = document.getElementById('nav-menu');
-      const hamburger = document.getElementById('hamburger');
-      if (navMenu.classList.contains('active')) {
-        navMenu.classList.remove('active');
-        hamburger.classList.remove('active');
-      }
-    }
-  });
-});
+(function () {
+  "use strict";
+  var root = document.documentElement;
 
-// ===== Hamburger Menu Toggle =====
-const hamburger = document.getElementById('hamburger');
-const navMenu = document.getElementById('nav-menu');
-
-if (hamburger) {
-  hamburger.addEventListener('click', () => {
-    hamburger.classList.toggle('active');
-    navMenu.classList.toggle('active');
-  });
-}
-
-// ===== Active Nav Link on Scroll =====
-const sections = document.querySelectorAll('section[id]');
-const navLinks = document.querySelectorAll('.nav-menu a');
-
-window.addEventListener('scroll', () => {
-  let current = '';
-  sections.forEach(section => {
-    const sectionTop = section.offsetTop - 100;
-    if (window.scrollY >= sectionTop) {
-      current = section.getAttribute('id');
-    }
+  // Theme toggle
+  document.getElementById("theme").addEventListener("click", function () {
+    var next = root.dataset.theme === "light" ? "dark" : "light";
+    root.dataset.theme = next;
+    try { localStorage.setItem("frs-theme", next); } catch (e) {}
   });
 
-  navLinks.forEach(link => {
-    link.classList.remove('active');
-    if (link.getAttribute('href') === `#${current}`) {
-      link.classList.add('active');
-    }
-  });
-});
-
-// ===== Tab Switching for Demo Section =====
-const tabBtns = document.querySelectorAll('.tab-btn');
-const tabContents = document.querySelectorAll('.tab-content');
-
-tabBtns.forEach(btn => {
-  btn.addEventListener('click', () => {
-    const tabId = btn.getAttribute('data-tab');
-    
-    // Remove active from all buttons
-    tabBtns.forEach(b => b.classList.remove('active'));
-    // Remove active from all contents
-    tabContents.forEach(c => c.classList.remove('active'));
-    
-    // Add active to clicked button
-    btn.classList.add('active');
-    // Add active to matching content
-    const targetContent = document.getElementById(`${tabId}-tab`);
-    if (targetContent) {
-      targetContent.classList.add('active');
-    }
-  });
-});
-
-// ===== Copy Code Function =====
-function copyCode(btn) {
-  const codeBox = btn.parentElement;
-  const code = codeBox.querySelector('code').textContent;
-  
-  navigator.clipboard.writeText(code).then(() => {
-    btn.classList.add('copied');
-    btn.innerHTML = '<i class="fas fa-check"></i>';
-    
-    setTimeout(() => {
-      btn.classList.remove('copied');
-      btn.innerHTML = '<i class="fas fa-copy"></i>';
-    }, 2000);
-  }).catch(() => {
-    // Fallback for older browsers
-    const textarea = document.createElement('textarea');
-    textarea.value = code;
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textarea);
-    
-    btn.classList.add('copied');
-    btn.innerHTML = '<i class="fas fa-check"></i>';
-    setTimeout(() => {
-      btn.classList.remove('copied');
-      btn.innerHTML = '<i class="fas fa-copy"></i>';
-    }, 2000);
-  });
-}
-
-// Make copyCode available globally
-window.copyCode = copyCode;
-
-// ===== Scroll to Top Button =====
-const scrollTopBtn = document.getElementById('scroll-top');
-
-window.addEventListener('scroll', () => {
-  if (window.scrollY > 400) {
-    scrollTopBtn.classList.add('show');
-  } else {
-    scrollTopBtn.classList.remove('show');
+  // Mobile menu
+  var menu = document.getElementById("menu"), nav = document.getElementById("nav");
+  function setMenu(open) {
+    nav.classList.toggle("open", open);
+    menu.setAttribute("aria-expanded", String(open));
+    menu.setAttribute("aria-label", open ? "Close menu" : "Open menu");
   }
-});
+  menu.addEventListener("click", function () { setMenu(!nav.classList.contains("open")); });
+  nav.addEventListener("click", function (e) { if (e.target.tagName === "A") setMenu(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMenu(false); });
 
-if (scrollTopBtn) {
-  scrollTopBtn.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-}
+  // Wireframe face illustration (decorative)
+  var cv = document.getElementById("scope");
+  if (!cv || !cv.getContext) return;
+  var ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  var hudPose = document.getElementById("hud-pose"), hudYaw = document.getElementById("hud-yaw");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-// ===== Intersection Observer for Scroll Reveal =====
-const revealObserver = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      entry.target.classList.add('visible');
-      revealObserver.unobserve(entry.target);
+  // Build landmark points in head space (x right, y up, z toward camera), units ~ head radius 1.
+  var pts = [], links = [], i, a;
+  function add(x, y, z) { pts.push([x, y, z]); return pts.length - 1; }
+  function ring(cx, cy, cz, rx, ry, n, zf, closed) {
+    var s = pts.length;
+    for (i = 0; i < n; i++) {
+      a = (i / n) * Math.PI * 2;
+      add(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, cz + zf * Math.cos(a));
     }
-  });
-}, {
-  threshold: 0.15,
-  rootMargin: '0px 0px -50px 0px'
-});
+    for (i = 0; i < n - (closed ? 0 : 1); i++) links.push([s + i, s + (i + 1) % n]);
+    return s;
+  }
+  // head: latitude rings of an ellipsoid
+  var lat = [];
+  for (var l = -4; l <= 4; l++) {
+    var t = l / 4.6, y = t * 1.25, r = Math.sqrt(1 - t * t) * 0.9;
+    var s = ring(0, y, 0, r, 0.0, 18, 0, true);
+    // convert ring to 3D around vertical axis
+    for (i = 0; i < 18; i++) { a = (i / 18) * Math.PI * 2; pts[s + i] = [Math.sin(a) * r, y, Math.cos(a) * r * 0.9]; }
+    lat.push(s);
+  }
+  for (l = 0; l < lat.length - 1; l++) for (i = 0; i < 18; i += 2) links.push([lat[l] + i, lat[l + 1] + i]);
+  // features on the front surface
+  function front(x, y) { var zz = Math.sqrt(Math.max(0, 1 - (x / 0.9) * (x / 0.9) - (y / 1.25) * (y / 1.25))) * 0.82; return add(x, y, zz + 0.04); }
+  function poly(list, closed) { var ids = list.map(function (p) { return front(p[0], p[1]); }); for (i = 0; i < ids.length - 1; i++) links.push([ids[i], ids[i + 1]]); if (closed) links.push([ids[ids.length - 1], ids[0]]); return ids; }
+  var eyeL = poly([[-.55,.32],[-.4,.4],[-.2,.34],[-.4,.27]], true);
+  var eyeR = poly([[.2,.34],[.4,.4],[.55,.32],[.4,.27]], true);
+  poly([[-.6,.58],[-.4,.65],[-.15,.6]], false);
+  poly([[.15,.6],[.4,.65],[.6,.58]], false);
+  poly([[0,.3],[-.05,-.05],[-.18,-.2],[0,-.25],[.18,-.2],[.05,-.05],[0,.3]], false);
+  poly([[-.38,-.58],[-.18,-.66],[0,-.64],[.18,-.66],[.38,-.58],[.18,-.78],[0,-.8],[-.18,-.78]], true);
 
-// Add reveal class to elements and observe
-document.querySelectorAll(
-  '.feature-card, .download-card, .doc-card, .info-card, .capability, .requirement, .system-requirements, .demo-showcase'
-).forEach((el, i) => {
-  el.classList.add('reveal');
-  el.style.transitionDelay = `${(i % 4) * 0.1}s`;
-  revealObserver.observe(el);
-});
-
-// ===== Parallax Floating Background Shapes =====
-const shapes = document.querySelectorAll('.shape');
-let mouseTimer = null;
-
-window.addEventListener('mousemove', (e) => {
-  if (mouseTimer) return;
-  
-  mouseTimer = setTimeout(() => {
-    const x = (e.clientX / window.innerWidth - 0.5) * 2;
-    const y = (e.clientY / window.innerHeight - 0.5) * 2;
-
-    shapes.forEach((shape, i) => {
-      const speed = (i + 1) * 5;
-      shape.style.transform = `translate(${x * speed}px, ${y * speed}px)`;
-    });
-    
-    mouseTimer = null;
-  }, 16);
-});
-
-// ===== 3D Tilt Effect on Feature Cards =====
-document.querySelectorAll('.feature-card').forEach(card => {
-  card.addEventListener('mousemove', (e) => {
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const cx = rect.width / 2;
-    const cy = rect.height / 2;
-    const rotateX = (y - cy) / 20;
-    const rotateY = (cx - x) / 20;
-
-    card.style.transform = `perspective(800px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(10px)`;
-  });
-
-  card.addEventListener('mouseleave', () => {
-    card.style.transform = '';
-  });
-});
-
-// ===== Animated Confidence & Liveness Value in Hero =====
-const confidenceTag = document.querySelector('.confidence-tag');
-if (confidenceTag) {
-  const livenessBadges = [
-    '🟢 99.4% • Liveness PASS',
-    '🟢 98.9% • Real Human',
-    '🟢 99.2% • Blink: 2 (EAR)',
-    '🟢 99.7% • Yaw: +1.2°'
+  var poses = [
+    ["POSE 1/5 FRONT", 0, 0], ["POSE 2/5 LEFT", -25, 0], ["POSE 3/5 RIGHT", 25, 0],
+    ["POSE 4/5 UP", 0, 18], ["POSE 5/5 DOWN", 0, -18]
   ];
-  let badgeIdx = 0;
-  setInterval(() => {
-    badgeIdx = (badgeIdx + 1) % livenessBadges.length;
-    confidenceTag.textContent = livenessBadges[badgeIdx];
-  }, 2500);
-}
+  var color = "94,234,212";
 
-// ===== Random Wobble for Tech/Capability Cards =====
-document.querySelectorAll('.capability, .info-card').forEach((card, i) => {
-  const wobble = () => {
-    const rotation = (Math.random() - 0.5) * 3;
-    card.style.transform = `rotate(${rotation}deg)`;
-    setTimeout(() => {
-      card.style.transform = '';
-    }, 1000);
-  };
-
-  setInterval(wobble, 4000 + i * 600);
-});
-
-// ===== Screenshot Error Handling =====
-const screenshot = document.querySelector('.screenshot-img');
-if (screenshot) {
-  screenshot.addEventListener('error', () => {
-    screenshot.style.display = 'none';
-    screenshot.parentElement.classList.add('img-error');
-  });
-}
-
-// ===== Console Greeting =====
-console.log(`
-╔══════════════════════════════════════════════════════════╗
-║  🤖 Face Recognition System v2.1.0                       ║
-║  2026 Enterprise Biometric AI Platform                   ║
-║  FastAPI • Anti-Spoofing • RTSP • Apple Face ID Wizard   ║
-║  74 / 74 Unit Tests Passing (2.08s)                      ║
-║  Created with 💜 by Nilay Naha                           ║
-╚══════════════════════════════════════════════════════════╝
-`);
-
-// ===== Animated Stats Counter =====
-const animateCounter = (element, target, suffix = '', duration = 1500) => {
-  const isFloat = target % 1 !== 0;
-  let start = 0;
-  const increment = target / (duration / 16);
-  
-  const update = () => {
-    start += increment;
-    if (start < target) {
-      element.textContent = (isFloat ? start.toFixed(1) : Math.floor(start)) + suffix;
-      requestAnimationFrame(update);
-    } else {
-      element.textContent = (isFloat ? target.toFixed(1) : target) + suffix;
+  function draw(yawDeg, pitchDeg, scan, label, hold) {
+    var cy = Math.cos(yawDeg * Math.PI / 180), sy = Math.sin(yawDeg * Math.PI / 180);
+    var cp = Math.cos(pitchDeg * Math.PI / 180), sp = Math.sin(pitchDeg * Math.PI / 180);
+    var sc = W * 0.3, ox = W / 2, oy = H * 0.5;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0a0d0d"; ctx.fillRect(0, 0, W, H);
+    // faint grid
+    ctx.strokeStyle = "rgba(" + color + ",.07)"; ctx.lineWidth = 1;
+    for (var g = 0; g < W; g += 40) { ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, H); ctx.stroke(); }
+    for (g = 0; g < H; g += 40) { ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(W, g); ctx.stroke(); }
+    var proj = pts.map(function (p) {
+      var x = p[0] * cy + p[2] * sy, z = -p[0] * sy + p[2] * cy, y = p[1];
+      var y2 = y * cp - z * sp, z2 = y * sp + z * cp;
+      return [ox + x * sc, oy - y2 * sc, z2];
+    });
+    ctx.lineWidth = 1.2;
+    links.forEach(function (k) {
+      var p = proj[k[0]], q = proj[k[1]], d = (p[2] + q[2]) / 2;
+      ctx.strokeStyle = "rgba(" + color + "," + (0.12 + 0.5 * Math.max(0, (d + 1) / 2)).toFixed(2) + ")";
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+    });
+    proj.forEach(function (p) {
+      ctx.fillStyle = "rgba(" + color + "," + (0.25 + 0.7 * Math.max(0, (p[2] + 1) / 2)).toFixed(2) + ")";
+      ctx.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3);
+    });
+    // bracket corners
+    var bx = W * 0.14, by = H * 0.17, bw = W * 0.72, bh = H * 0.66, c = 26;
+    ctx.strokeStyle = "rgb(" + color + ")"; ctx.lineWidth = 2.5;
+    [[bx, by, 1, 1], [bx + bw, by, -1, 1], [bx, by + bh, 1, -1], [bx + bw, by + bh, -1, -1]].forEach(function (b) {
+      ctx.beginPath(); ctx.moveTo(b[0] + b[2] * c, b[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(b[0], b[1] + b[3] * c); ctx.stroke();
+    });
+    // scan line
+    if (scan >= 0) {
+      var sy2 = by + scan * bh;
+      var gr = ctx.createLinearGradient(0, sy2 - 30, 0, sy2);
+      gr.addColorStop(0, "rgba(" + color + ",0)"); gr.addColorStop(1, "rgba(" + color + ",.25)");
+      ctx.fillStyle = gr; ctx.fillRect(bx, sy2 - 30, bw, 30);
+      ctx.fillStyle = "rgb(" + color + ")"; ctx.fillRect(bx, sy2, bw, 1.5);
     }
-  };
-  update();
-};
-
-// Animate stats when visible
-const statsObserver = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      const statNumbers = entry.target.querySelectorAll('.stat-number');
-      statNumbers.forEach(stat => {
-        const text = stat.textContent;
-        if (text.includes('99') || text.includes('95')) {
-          animateCounter(stat, 99.2, '%+');
-        } else if (text.includes('60') || text.includes('30')) {
-          animateCounter(stat, 60, '+ FPS');
-        } else if (text.includes('74')) {
-          animateCounter(stat, 74, ' / 74');
-        }
-      });
-      statsObserver.unobserve(entry.target);
+    // pose progress ticks
+    for (var n = 0; n < 5; n++) {
+      ctx.fillStyle = n <= hold ? "rgb(" + color + ")" : "rgba(" + color + ",.2)";
+      ctx.fillRect(W / 2 - 70 + n * 30, H - 44, 22, 4);
     }
-  });
-}, { threshold: 0.5 });
-
-const heroStats = document.querySelector('.hero-stats');
-if (heroStats) {
-  statsObserver.observe(heroStats);
-}
-
-// ===== Navbar Shadow Enhancement on Scroll =====
-const navbar = document.querySelector('.navbar');
-window.addEventListener('scroll', () => {
-  if (window.scrollY > 20) {
-    navbar.style.boxShadow = '0 6px 0 rgba(45, 27, 78, 0.2)';
-  } else {
-    navbar.style.boxShadow = '0 4px 0 rgba(45, 27, 78, 0.15)';
+    hudPose.textContent = label;
+    hudYaw.textContent = "YAW " + Math.round(yawDeg) + "\u00B0 PITCH " + Math.round(pitchDeg) + "\u00B0";
   }
-});
 
-// ===== Dynamic Automatic Copyright Year =====
-const currentYearEl = document.getElementById('current-year');
-if (currentYearEl) {
-  currentYearEl.textContent = new Date().getFullYear();
-}
+  function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+  var running = false, t0 = null, raf = 0;
+  var SEG = 2600; // ms per pose
 
+  function frame(ts) {
+    if (t0 === null) t0 = ts;
+    var el = ts - t0, idx = Math.floor(el / SEG) % 5, local = (el % SEG) / SEG;
+    var prev = poses[(idx + 4) % 5], cur = poses[idx];
+    var k = ease(Math.min(1, local / 0.45));
+    var yaw = prev[1] + (cur[1] - prev[1]) * k, pitch = prev[2] + (cur[2] - prev[2]) * k;
+    var scan = local > 0.45 ? (local - 0.45) / 0.55 : -1;
+    draw(yaw, pitch, scan, cur[0], idx);
+    raf = requestAnimationFrame(frame);
+  }
+  function start() { if (running) return; running = true; t0 = null; raf = requestAnimationFrame(frame); }
+  function stop() { running = false; cancelAnimationFrame(raf); }
+  function staticFrame() { stop(); draw(0, 0, -1, poses[0][0], 0); }
+
+  function sync() { if (reduce.matches || document.hidden) { if (reduce.matches) staticFrame(); else stop(); } else start(); }
+  if (reduce.addEventListener) reduce.addEventListener("change", sync);
+  document.addEventListener("visibilitychange", sync);
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (en) {
+      if (reduce.matches) return;
+      en[0].isIntersecting ? start() : stop();
+    }).observe(cv);
+  }
+  staticFrame();
+  if (!reduce.matches) start();
+})();
